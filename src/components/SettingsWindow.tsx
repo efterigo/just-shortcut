@@ -63,7 +63,7 @@ const FALLBACK_CONFIG: AppConfig = {
   glassTint: '#111113',
   startWithWindows: false,
   notesFilePath: 'Documents/JustShortcut/quick-notes.md',
-  snippetText: 'Terima kasih! Silakan kabari jika ada yang perlu disesuaikan.',
+  snippetText: 'Thanks! Let me know if you need any adjustments.',
   timerMinutes: 25,
   launcherTarget: 'https://github.com',
   slots: [
@@ -84,7 +84,7 @@ const FALLBACK_CONFIG: AppConfig = {
       icon: 'clipboard',
       accentColor: '#e4e4e7',
       actionType: 'quick_snippet',
-      actionValue: 'Terima kasih! Silakan kabari jika ada yang perlu disesuaikan.',
+      actionValue: 'Thanks! Let me know if you need any adjustments.',
       actionArgs: '',
     },
     {
@@ -406,7 +406,7 @@ export const SettingsWindow: React.FC = () => {
       } catch (err) {
         if (!cancelled) {
           setLoading(false);
-          showStatus({ kind: 'error', message: `Gagal memuat konfigurasi: ${String(err)}` }, 0);
+          showStatus({ kind: 'error', message: `Failed to load configuration: ${String(err)}` }, 0);
         }
       }
     };
@@ -440,7 +440,7 @@ export const SettingsWindow: React.FC = () => {
     if (saving) return;
 
     if (!isHexColor(draft.glassTint)) {
-      showStatus({ kind: 'error', message: 'Glass Tint harus berformat hex valid (#RRGGBB).' });
+      showStatus({ kind: 'error', message: 'Glass Tint must be a valid hex color (#RRGGBB).' });
       return;
     }
 
@@ -457,7 +457,7 @@ export const SettingsWindow: React.FC = () => {
       }
       showStatus({ kind: 'success', message: 'Saved and applied.' });
     } catch (err) {
-      showStatus({ kind: 'error', message: `Gagal menyimpan: ${String(err)}` }, 0);
+      showStatus({ kind: 'error', message: `Failed to save: ${String(err)}` }, 0);
     } finally {
       setSaving(false);
     }
@@ -484,7 +484,7 @@ export const SettingsWindow: React.FC = () => {
       setActiveSlotIdx(0);
       showStatus({ kind: 'info', message: 'Restored default configuration.' });
     } catch (err) {
-      showStatus({ kind: 'error', message: `Gagal mereset: ${String(err)}` }, 0);
+      showStatus({ kind: 'error', message: `Failed to reset: ${String(err)}` }, 0);
     } finally {
       setSaving(false);
     }
@@ -492,14 +492,14 @@ export const SettingsWindow: React.FC = () => {
 
   const handleTestLiveOverlay = useCallback(async () => {
     if (!isTauri) {
-      showStatus({ kind: 'info', message: 'Live Win32 overlay hanya tersedia di runtime Tauri.' });
+      showStatus({ kind: 'info', message: 'Live Win32 overlay is only available inside the Tauri app.' });
       return;
     }
     try {
       const { invoke } = await import('@tauri-apps/api/core');
       await invoke('preview_radial_menu', { overrideConfig: draft });
     } catch (err) {
-      showStatus({ kind: 'error', message: `Gagal membuka overlay: ${String(err)}` });
+      showStatus({ kind: 'error', message: `Failed to open overlay: ${String(err)}` });
     }
   }, [draft, isTauri, showStatus]);
 
@@ -512,7 +512,7 @@ export const SettingsWindow: React.FC = () => {
       const { invoke } = await import('@tauri-apps/api/core');
       await invoke('open_config_folder');
     } catch (err) {
-      showStatus({ kind: 'error', message: `Gagal membuka folder: ${String(err)}` });
+      showStatus({ kind: 'error', message: `Failed to open folder: ${String(err)}` });
     }
   }, [configPath, isTauri, showStatus]);
 
@@ -537,7 +537,7 @@ export const SettingsWindow: React.FC = () => {
       URL.revokeObjectURL(url);
       showStatus({ kind: 'success', message: 'Exported just-shortcut-config.json.' });
     } catch (err) {
-      showStatus({ kind: 'error', message: `Export gagal: ${String(err)}` });
+      showStatus({ kind: 'error', message: `Export failed: ${String(err)}` });
     }
   }, [draft, isTauri, showStatus]);
 
@@ -562,7 +562,7 @@ export const SettingsWindow: React.FC = () => {
         setActiveSlotIdx(0);
         showStatus({ kind: 'success', message: `Imported ${file.name}.` });
       } catch (err) {
-        showStatus({ kind: 'error', message: `Import gagal: ${String(err)}` }, 0);
+        showStatus({ kind: 'error', message: `Import failed: ${String(err)}` }, 0);
       }
     },
     [isTauri, showStatus]
@@ -641,7 +641,10 @@ export const SettingsWindow: React.FC = () => {
   const handleBrowseNative = useCallback(
     async (kind: 'file' | 'folder', slotIndex: number) => {
       if (!isTauri) {
-        showStatus({ kind: 'info', message: 'Native file dialog hanya tersedia di runtime Tauri.' });
+        showStatus({
+          kind: 'info',
+          message: 'Native file dialog is only available inside the Tauri app.',
+        });
         return;
       }
       if (browsing) return;
@@ -670,7 +673,7 @@ export const SettingsWindow: React.FC = () => {
           });
         }
       } catch (err) {
-        showStatus({ kind: 'error', message: `Dialog gagal: ${String(err)}` });
+        showStatus({ kind: 'error', message: `Dialog failed: ${String(err)}` });
       } finally {
         setBrowsing(false);
       }

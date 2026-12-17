@@ -36,7 +36,7 @@ const DEFAULT_CONFIG: AppConfig = {
   glassTint: '#111113',
   startWithWindows: false,
   notesFilePath: 'Documents/JustShortcut/quick-notes.md',
-  snippetText: 'Terima kasih! Silakan kabari jika ada yang perlu disesuaikan.',
+  snippetText: 'Thanks! Let me know if you need any adjustments.',
   timerMinutes: 25,
   launcherTarget: 'https://github.com',
   slots: [
@@ -57,7 +57,7 @@ const DEFAULT_CONFIG: AppConfig = {
       icon: 'clipboard',
       accentColor: '#e4e4e7',
       actionType: 'quick_snippet',
-      actionValue: 'Terima kasih! Silakan kabari jika ada yang perlu disesuaikan.',
+      actionValue: 'Thanks! Let me know if you need any adjustments.',
       actionArgs: '',
     },
     {
@@ -114,7 +114,7 @@ export const App: React.FC = () => {
     h: typeof window !== 'undefined' ? window.innerHeight : 720,
   }));
   const [previewLog, setPreviewLog] = useState<string>(
-    'Seret latar untuk menguji refraksi & chromatic aberration, atau klik kuadran'
+    'Drag background to inspect refraction & chromatic aberration, or click a slot'
   );
 
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -137,7 +137,7 @@ export const App: React.FC = () => {
       setFeedback(null);
       setExternalQuadrant(null);
       setCommittedQuadrant(null);
-      setPreviewLog('Overlay ditutup (simulasi Esc / klik di luar)');
+      setPreviewLog('Overlay dismissed (Esc / outside click simulation)');
     }
   }, [isTauri]);
 
@@ -190,7 +190,7 @@ export const App: React.FC = () => {
           void invoke('hide_overlay');
         }, 240);
       } else {
-        setPreviewLog(`Catatan disimpan: "${content}" -> ${config.notesFilePath}`);
+        setPreviewLog(`Note saved: "${content}" -> ${config.notesFilePath}`);
         window.setTimeout(() => {
           setViewMode('radial');
         }, 350);

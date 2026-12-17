@@ -192,8 +192,7 @@ pub fn default_slots() -> Vec<RadialSlot> {
             icon: "clipboard".to_string(),
             accent_color: "#e4e4e7".to_string(),
             action_type: SlotActionType::QuickSnippet,
-            action_value: "Terima kasih! Silakan kabari jika ada yang perlu disesuaikan."
-                .to_string(),
+            action_value: "Thanks! Let me know if you need any adjustments.".to_string(),
             action_args: String::new(),
         },
         RadialSlot {
@@ -296,8 +295,7 @@ impl Default for AppConfig {
             glass_tint: "#111113".to_string(),
             start_with_windows: false,
             notes_file_path: default_notes_file_path().to_string_lossy().into_owned(),
-            snippet_text: "Terima kasih! Silakan kabari jika ada yang perlu disesuaikan."
-                .to_string(),
+            snippet_text: "Thanks! Let me know if you need any adjustments.".to_string(),
             timer_minutes: 25,
             launcher_target: "https://github.com".to_string(),
             slots: default_slots(),
@@ -549,7 +547,7 @@ impl AppConfig {
 /// and legacy `triggerKey` fields into `slots` and split trigger bindings.
 pub fn parse_config_json(raw: &str) -> Result<AppConfig, String> {
     let mut val = serde_json::from_str::<serde_json::Value>(raw)
-        .map_err(|e| format!("Format JSON tidak valid: {e}"))?;
+        .map_err(|e| format!("Invalid JSON format: {e}"))?;
 
     let has_split_trigger =
         val.get("triggerModifier").is_some() || val.get("triggerMouseButton").is_some();
@@ -568,7 +566,7 @@ pub fn parse_config_json(raw: &str) -> Result<AppConfig, String> {
     }
 
     let mut parsed = serde_json::from_value::<AppConfig>(val)
-        .map_err(|e| format!("Skema konfigurasi tidak valid: {e}"))?;
+        .map_err(|e| format!("Invalid configuration schema: {e}"))?;
 
     if !has_split_trigger {
         let (modifier, button) = trigger_parts_from_legacy(parsed.trigger_key);

@@ -121,7 +121,7 @@ fn open_config_folder(state: State<'_, AppState>) -> Result<(), String> {
         .unwrap_or_else(|| PathBuf::from("."));
     if !dir.exists() {
         std::fs::create_dir_all(&dir)
-            .map_err(|e| format!("Gagal membuat folder konfigurasi: {e}"))?;
+            .map_err(|e| format!("Failed to create config directory: {e}"))?;
     }
     let _ = actions::launch_target(&dir.to_string_lossy())?;
     Ok(())
@@ -130,7 +130,7 @@ fn open_config_folder(state: State<'_, AppState>) -> Result<(), String> {
 #[tauri::command]
 fn export_config_json(state: State<'_, AppState>) -> Result<String, String> {
     let cfg = state.config.lock().unwrap().clone();
-    serde_json::to_string_pretty(&cfg).map_err(|e| format!("Gagal mengekspor JSON: {e}"))
+    serde_json::to_string_pretty(&cfg).map_err(|e| format!("Failed to export JSON: {e}"))
 }
 
 #[tauri::command]
@@ -160,7 +160,7 @@ async fn browse_file(app: AppHandle) -> Result<Option<String>, String> {
     let owner = settings_owner_hwnd(&app);
     tauri::async_runtime::spawn_blocking(move || actions::pick_native_path(false, owner))
         .await
-        .map_err(|e| format!("Gagal menjalankan file dialog: {e}"))?
+        .map_err(|e| format!("Failed to open file dialog: {e}"))?
 }
 
 #[tauri::command]
@@ -168,7 +168,7 @@ async fn browse_folder(app: AppHandle) -> Result<Option<String>, String> {
     let owner = settings_owner_hwnd(&app);
     tauri::async_runtime::spawn_blocking(move || actions::pick_native_path(true, owner))
         .await
-        .map_err(|e| format!("Gagal menjalankan folder dialog: {e}"))?
+        .map_err(|e| format!("Failed to open folder dialog: {e}"))?
 }
 
 #[tauri::command]

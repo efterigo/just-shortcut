@@ -230,7 +230,7 @@ pub fn setup_tray(app: &AppHandle, initial_cfg: &AppConfig) -> tauri::Result<Tra
                 actions::start_focus_timer(
                     app,
                     Duration::from_secs(5),
-                    "Uji Timer 5 Detik".to_string(),
+                    "5-Second Test Timer".to_string(),
                 );
             }
             "cancel_timer" => {

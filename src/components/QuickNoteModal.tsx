@@ -70,7 +70,7 @@ export const QuickNoteModal: React.FC<QuickNoteModalProps> = ({
     const trimmed = text.trim();
     if (!trimmed || saving || savedSuccess) {
       if (!trimmed) {
-        setErrorMsg('Ketik isi catatan terlebih dahulu');
+        setErrorMsg('Please enter a note first');
       }
       return;
     }
@@ -132,7 +132,7 @@ export const QuickNoteModal: React.FC<QuickNoteModalProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            aria-label="Tutup Quick Note"
+            aria-label="Close Quick Note"
             className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-300/80 transition hover:bg-white/15 hover:text-white"
           >
             <X size={14} />
@@ -157,7 +157,7 @@ export const QuickNoteModal: React.FC<QuickNoteModalProps> = ({
                 onCancel();
               }
             }}
-            placeholder="Tulis ide atau catatan cepat..."
+            placeholder="Write a quick note or idea..."
             className="w-full rounded-xl bg-slate-950/55 py-2.5 pr-9 pl-3 text-[12.5px] font-medium text-slate-50 placeholder-slate-400/80 outline-none transition"
             style={{
               boxShadow:
@@ -167,7 +167,7 @@ export const QuickNoteModal: React.FC<QuickNoteModalProps> = ({
           <button
             type="submit"
             disabled={saving || savedSuccess || !text.trim()}
-            aria-label="Simpan catatan"
+            aria-label="Save note"
             className="absolute right-1.5 flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/85 text-white transition hover:bg-sky-400 disabled:opacity-40"
           >
             {savedSuccess ? (
@@ -185,18 +185,18 @@ export const QuickNoteModal: React.FC<QuickNoteModalProps> = ({
           ) : savedSuccess ? (
             <span className="flex items-center gap-1 font-semibold text-emerald-300">
               <Check size={12} strokeWidth={2.5} />
-              Tersimpan dengan timestamp!
+              Saved with timestamp!
             </span>
           ) : (
             <span className="text-slate-300/80">
               <kbd className="rounded bg-white/12 px-1 py-0.5 font-sans text-[9.5px] text-slate-100">
                 Enter
               </kbd>{' '}
-              simpan ·{' '}
+              save ·{' '}
               <kbd className="rounded bg-white/12 px-1 py-0.5 font-sans text-[9.5px] text-slate-100">
                 Esc
               </kbd>{' '}
-              batal
+              cancel
             </span>
           )}
           <span className="text-slate-400/80">Markdown</span>

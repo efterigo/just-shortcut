@@ -101,14 +101,14 @@ pub fn expand_path_vars(raw: &str) -> String {
 pub fn append_quick_note_to_path(path: &Path, raw_content: &str) -> Result<QuickNoteReceipt, String> {
     let trimmed = raw_content.trim();
     if trimmed.is_empty() {
-        return Err("Catatan tidak boleh kosong.".to_string());
+        return Err("Note cannot be empty.".to_string());
     }
 
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent).map_err(|e| {
                 format!(
-                    "Gagal membuat folder catatan {}: {e}",
+                    "Failed to create notes directory {}: {e}",
                     parent.display()
                 )
             })?;
@@ -124,11 +124,11 @@ pub fn append_quick_note_to_path(path: &Path, raw_content: &str) -> Result<Quick
         .create(true)
         .append(true)
         .open(path)
-        .map_err(|e| format!("Gagal membuka file catatan {}: {e}", path.display()))?;
+        .map_err(|e| format!("Failed to open notes file {}: {e}", path.display()))?;
 
     if needs_header {
         file.write_all(b"# Just Shortcut \xE2\x80\x94 Quick Notes\n\n")
-            .map_err(|e| format!("Gagal menulis header catatan: {e}"))?;
+            .map_err(|e| format!("Failed to write notes header: {e}"))?;
     }
 
     let timestamp = local_timestamp_string();
@@ -137,9 +137,9 @@ pub fn append_quick_note_to_path(path: &Path, raw_content: &str) -> Result<Quick
 
     let entry = format!("- **[{timestamp}]** {formatted_body}\n");
     file.write_all(entry.as_bytes())
-        .map_err(|e| format!("Gagal menyimpan catatan: {e}"))?;
+        .map_err(|e| format!("Failed to save note: {e}"))?;
     file.flush()
-        .map_err(|e| format!("Gagal flush file catatan: {e}"))?;
+        .map_err(|e| format!("Failed to flush notes file: {e}"))?;
 
     Ok(QuickNoteReceipt {
         saved_to: path.to_string_lossy().into_owned(),
@@ -172,19 +172,19 @@ pub fn copy_text_to_clipboard(text: &str) -> Result<(), String> {
             std::thread::sleep(Duration::from_millis(12));
         }
         if !opened {
-            return Err("Clipboard Windows sedang terkunci oleh aplikasi lain.".to_string());
+            return Err("Windows clipboard is locked by another application.".to_string());
         }
 
         if let Err(err) = EmptyClipboard() {
             let _ = CloseClipboard();
-            return Err(format!("Gagal mengosongkan clipboard: {err}"));
+            return Err(format!("Failed to clear clipboard: {err}"));
         }
 
         let hmem: HGLOBAL = match GlobalAlloc(GMEM_MOVEABLE, byte_len) {
             Ok(h) => h,
             Err(err) => {
                 let _ = CloseClipboard();
-                return Err(format!("Gagal alokasi memori clipboard: {err}"));
+                return Err(format!("Failed to allocate clipboard memory: {err}"));
             }
         };
 
@@ -192,7 +192,7 @@ pub fn copy_text_to_clipboard(text: &str) -> Result<(), String> {
         if locked_ptr.is_null() {
             let _ = GlobalFree(hmem);
             let _ = CloseClipboard();
-            return Err("Gagal mengunci memori clipboard.".to_string());
+            return Err("Failed to lock clipboard memory.".to_string());
         }
 
         std::ptr::copy_nonoverlapping(utf16.as_ptr() as *const u8, locked_ptr as *mut u8, byte_len);
@@ -203,7 +203,7 @@ pub fn copy_text_to_clipboard(text: &str) -> Result<(), String> {
 
         if let Err(err) = set_res {
             let _ = GlobalFree(hmem);
-            return Err(format!("Gagal menyalin teks ke clipboard: {err}"));
+            return Err(format!("Failed to copy text to clipboard: {err}"));
         }
     }
 
@@ -223,7 +223,7 @@ pub fn launch_target_with_args(raw_target: &str, raw_args: &str) -> Result<Strin
 
     let expanded = expand_path_vars(raw_target);
     if expanded.is_empty() {
-        return Err("Target launcher masih kosong.".to_string());
+        return Err("Launcher target is empty.".to_string());
     }
 
     let expanded_args = expand_path_vars(raw_args);
@@ -252,7 +252,7 @@ pub fn launch_target_with_args(raw_target: &str, raw_args: &str) -> Result<Strin
     let code = result.0 as isize;
     if code <= 32 {
         return Err(format!(
-            "Gagal membuka '{}' (Win32 ShellExecute code {code}).",
+            "Failed to open '{}' (Win32 ShellExecute code {code}).",
             expanded
         ));
     }
@@ -264,7 +264,7 @@ pub fn launch_target_with_args(raw_target: &str, raw_args: &str) -> Result<Strin
 pub fn launch_target_with_args(raw_target: &str, _raw_args: &str) -> Result<String, String> {
     let expanded = expand_path_vars(raw_target);
     if expanded.is_empty() {
-        return Err("Target launcher masih kosong.".to_string());
+        return Err("Launcher target is empty.".to_string());
     }
     Ok(expanded)
 }
@@ -295,11 +295,11 @@ pub fn pick_native_path(pick_folder: bool, owner_hwnd: Option<isize>) -> Result<
         let outcome = (|| -> Result<Option<String>, String> {
             let dialog: IFileOpenDialog =
                 CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)
-                    .map_err(|e| format!("Gagal membuat FileOpenDialog: {e}"))?;
+                    .map_err(|e| format!("Failed to create FileOpenDialog: {e}"))?;
 
             let mut options = dialog
                 .GetOptions()
-                .map_err(|e| format!("Gagal membaca opsi dialog: {e}"))?;
+                .map_err(|e| format!("Failed to read dialog options: {e}"))?;
             options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
             if pick_folder {
                 options |= FOS_PICKFOLDERS;
@@ -319,12 +319,12 @@ pub fn pick_native_path(pick_folder: bool, owner_hwnd: Option<isize>) -> Result<
             }
             dialog
                 .SetOptions(options)
-                .map_err(|e| format!("Gagal mengatur opsi dialog: {e}"))?;
+                .map_err(|e| format!("Failed to set dialog options: {e}"))?;
 
             let title = if pick_folder {
-                w!("Pilih Folder — Just Shortcut")
+                w!("Select Folder — Just Shortcut")
             } else {
-                w!("Pilih Aplikasi atau File — Just Shortcut")
+                w!("Select Application or File — Just Shortcut")
             };
             let _ = dialog.SetTitle(PCWSTR(title.as_ptr()));
 
@@ -337,15 +337,15 @@ pub fn pick_native_path(pick_folder: bool, owner_hwnd: Option<isize>) -> Result<
                 if err.code() == ERROR_CANCELLED.to_hresult() {
                     return Ok(None);
                 }
-                return Err(format!("Dialog gagal ditampilkan: {err}"));
+                return Err(format!("Failed to show dialog: {err}"));
             }
 
             let item = dialog
                 .GetResult()
-                .map_err(|e| format!("Gagal membaca hasil dialog: {e}"))?;
+                .map_err(|e| format!("Failed to read dialog result: {e}"))?;
             let pwstr = item
                 .GetDisplayName(SIGDN_FILESYSPATH)
-                .map_err(|e| format!("Gagal membaca path terpilih: {e}"))?;
+                .map_err(|e| format!("Failed to read selected path: {e}"))?;
             if pwstr.is_null() {
                 return Ok(None);
             }
@@ -375,7 +375,7 @@ pub fn pick_native_path(_pick_folder: bool, _owner_hwnd: Option<isize>) -> Resul
 pub fn normalize_url(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err("URL masih kosong.".to_string());
+        return Err("URL is empty.".to_string());
     }
     if trimmed.contains("://") || trimmed.starts_with("mailto:") {
         Ok(trimmed.to_string())
@@ -393,14 +393,14 @@ pub fn run_shell_command(raw_cmd: &str) -> Result<String, String> {
 
     let cmd = raw_cmd.trim();
     if cmd.is_empty() {
-        return Err("Perintah command masih kosong.".to_string());
+        return Err("Command is empty.".to_string());
     }
 
     Command::new("cmd")
         .args(["/C", cmd])
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
-        .map_err(|e| format!("Gagal menjalankan perintah '{cmd}': {e}"))?;
+        .map_err(|e| format!("Failed to run command '{cmd}': {e}"))?;
 
     Ok(cmd.to_string())
 }
@@ -409,7 +409,7 @@ pub fn run_shell_command(raw_cmd: &str) -> Result<String, String> {
 pub fn run_shell_command(raw_cmd: &str) -> Result<String, String> {
     let cmd = raw_cmd.trim();
     if cmd.is_empty() {
-        return Err("Perintah command masih kosong.".to_string());
+        return Err("Command is empty.".to_string());
     }
     Ok(cmd.to_string())
 }
@@ -437,12 +437,12 @@ pub fn set_start_with_windows(enabled: bool) -> Result<(), String> {
             &mut hkey,
         );
         if open_res.is_err() {
-            return Err(format!("Gagal membuka registry Run key: {open_res:?}"));
+            return Err(format!("Failed to open Run registry key: {open_res:?}"));
         }
 
         let op_result = if enabled {
             let exe_path = std::env::current_exe()
-                .map_err(|e| format!("Gagal membaca lokasi executable: {e}"))?;
+                .map_err(|e| format!("Failed to resolve executable path: {e}"))?;
             let quoted = format!("\"{}\"", exe_path.to_string_lossy());
             let utf16: Vec<u16> = quoted.encode_utf16().chain(std::iter::once(0)).collect();
             let bytes = std::slice::from_raw_parts(
@@ -453,14 +453,14 @@ pub fn set_start_with_windows(enabled: bool) -> Result<(), String> {
             if set_res.is_ok() {
                 Ok(())
             } else {
-                Err(format!("Gagal menulis autostart registry: {set_res:?}"))
+                Err(format!("Failed to write autostart registry entry: {set_res:?}"))
             }
         } else {
             let del_res = RegDeleteValueW(hkey, VALUE_NAME);
             if del_res.is_ok() || del_res == ERROR_FILE_NOT_FOUND {
                 Ok(())
             } else {
-                Err(format!("Gagal menghapus autostart registry: {del_res:?}"))
+                Err(format!("Failed to remove autostart registry entry: {del_res:?}"))
             }
         };
 
@@ -512,7 +512,7 @@ pub fn start_focus_timer(app: &AppHandle, duration: Duration, label: String) {
     let gen = TIMER_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     TIMER_ACTIVE.store(true, Ordering::SeqCst);
 
-    sync_tray_timer_label(app, Some(&format!("Timer aktif: {label}")));
+    sync_tray_timer_label(app, Some(&format!("Timer active: {label}")));
 
     let app_clone = app.clone();
     std::thread::Builder::new()
@@ -532,7 +532,7 @@ pub fn start_focus_timer(app: &AppHandle, duration: Duration, label: String) {
                     last_minute_shown = mins_left;
                     sync_tray_timer_label(
                         &app_clone,
-                        Some(&format!("Timer aktif: ~{mins_left} menit tersisa")),
+                        Some(&format!("Timer active: ~{mins_left}m remaining")),
                     );
                 }
 
@@ -570,11 +570,11 @@ fn sync_tray_timer_label(app: &AppHandle, status_text: Option<&str>) {
 fn send_timer_finished_notification(app: &AppHandle, label: &str) {
     use tauri_plugin_notification::NotificationExt;
 
-    let body = format!("Pengingat '{label}' telah selesai.");
+    let body = format!("Reminder '{label}' has finished.");
     if let Err(err) = app
         .notification()
         .builder()
-        .title("Just Shortcut — Waktu Habis!")
+        .title("Just Shortcut — Time's Up!")
         .body(&body)
         .show()
     {
@@ -666,14 +666,14 @@ pub fn execute_quadrant_action(app: &AppHandle, quadrant_id: &str) -> Result<Str
             let feedback = match copy_text_to_clipboard(&text) {
                 Ok(()) => ActionFeedbackPayload {
                     quadrant_id: slot.id.clone(),
-                    title: "Snippet Disalin".to_string(),
+                    title: "Snippet Copied".to_string(),
                     subtitle: truncate_preview(&text, 34),
                     accent_color: slot.accent_color.clone(),
                     is_error: false,
                 },
                 Err(err) => ActionFeedbackPayload {
                     quadrant_id: slot.id.clone(),
-                    title: "Gagal Menyalin".to_string(),
+                    title: "Copy Failed".to_string(),
                     subtitle: truncate_preview(&err, 36),
                     accent_color: "#f87171".to_string(),
                     is_error: true,
@@ -690,13 +690,13 @@ pub fn execute_quadrant_action(app: &AppHandle, quadrant_id: &str) -> Result<Str
                 .parse::<u32>()
                 .unwrap_or_else(|_| config.clamped_timer_minutes())
                 .clamp(1, 240);
-            let label = format!("{mins} menit fokus");
+            let label = format!("{mins}m focus");
             start_focus_timer(app, Duration::from_secs(u64::from(mins) * 60), label);
 
             let feedback = ActionFeedbackPayload {
                 quadrant_id: slot.id.clone(),
-                title: format!("Timer {mins}m Dimulai"),
-                subtitle: "Notifikasi Windows aktif".to_string(),
+                title: format!("Timer {mins}m Started"),
+                subtitle: "Windows notification active".to_string(),
                 accent_color: slot.accent_color.clone(),
                 is_error: false,
             };
@@ -714,14 +714,14 @@ pub fn execute_quadrant_action(app: &AppHandle, quadrant_id: &str) -> Result<Str
             let feedback = match launch_target_with_args(&target, &slot.action_args) {
                 Ok(opened) => ActionFeedbackPayload {
                     quadrant_id: slot.id.clone(),
-                    title: "Aplikasi Dibuka".to_string(),
+                    title: "App Launched".to_string(),
                     subtitle: truncate_preview(&opened, 34),
                     accent_color: slot.accent_color.clone(),
                     is_error: false,
                 },
                 Err(err) => ActionFeedbackPayload {
                     quadrant_id: slot.id.clone(),
-                    title: "Gagal Membuka".to_string(),
+                    title: "Launch Failed".to_string(),
                     subtitle: truncate_preview(&err, 36),
                     accent_color: "#f87171".to_string(),
                     is_error: true,
@@ -735,14 +735,14 @@ pub fn execute_quadrant_action(app: &AppHandle, quadrant_id: &str) -> Result<Str
             let feedback = match launch_target(&slot.action_value) {
                 Ok(opened) => ActionFeedbackPayload {
                     quadrant_id: slot.id.clone(),
-                    title: "Folder Dibuka".to_string(),
+                    title: "Folder Opened".to_string(),
                     subtitle: truncate_preview(&opened, 34),
                     accent_color: slot.accent_color.clone(),
                     is_error: false,
                 },
                 Err(err) => ActionFeedbackPayload {
                     quadrant_id: slot.id.clone(),
-                    title: "Gagal Membuka Folder".to_string(),
+                    title: "Failed to Open Folder".to_string(),
                     subtitle: truncate_preview(&err, 36),
                     accent_color: "#f87171".to_string(),
                     is_error: true,
@@ -757,14 +757,14 @@ pub fn execute_quadrant_action(app: &AppHandle, quadrant_id: &str) -> Result<Str
                 match normalize_url(&slot.action_value).and_then(|url| launch_target(&url)) {
                     Ok(opened) => ActionFeedbackPayload {
                         quadrant_id: slot.id.clone(),
-                        title: "URL Dibuka".to_string(),
+                        title: "URL Opened".to_string(),
                         subtitle: truncate_preview(&opened, 34),
                         accent_color: slot.accent_color.clone(),
                         is_error: false,
                     },
                     Err(err) => ActionFeedbackPayload {
                         quadrant_id: slot.id.clone(),
-                        title: "Gagal Membuka URL".to_string(),
+                        title: "Failed to Open URL".to_string(),
                         subtitle: truncate_preview(&err, 36),
                         accent_color: "#f87171".to_string(),
                         is_error: true,
@@ -778,14 +778,14 @@ pub fn execute_quadrant_action(app: &AppHandle, quadrant_id: &str) -> Result<Str
             let feedback = match run_shell_command(&slot.action_value) {
                 Ok(cmd) => ActionFeedbackPayload {
                     quadrant_id: slot.id.clone(),
-                    title: "Command Dijalankan".to_string(),
+                    title: "Command Executed".to_string(),
                     subtitle: truncate_preview(&cmd, 34),
                     accent_color: slot.accent_color.clone(),
                     is_error: false,
                 },
                 Err(err) => ActionFeedbackPayload {
                     quadrant_id: slot.id.clone(),
-                    title: "Command Gagal".to_string(),
+                    title: "Command Failed".to_string(),
                     subtitle: truncate_preview(&err, 36),
                     accent_color: "#f87171".to_string(),
                     is_error: true,

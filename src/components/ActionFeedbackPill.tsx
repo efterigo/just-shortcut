@@ -46,7 +46,7 @@ export const ActionFeedbackPill: React.FC<ActionFeedbackPillProps> = ({
     if (lower.includes('snippet')) return <ClipboardCheck {...props} />;
     if (lower.includes('timer')) return <Timer {...props} />;
     if (lower.includes('command')) return <Terminal {...props} />;
-    if (lower.includes('url') || lower.includes('aplikasi') || lower.includes('pintasan')) {
+    if (lower.includes('url') || lower.includes('app') || lower.includes('folder')) {
       return <ExternalLink {...props} />;
     }
     return <Check {...props} />;
