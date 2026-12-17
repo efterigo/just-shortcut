@@ -385,20 +385,29 @@ pub fn normalize_url(raw: &str) -> Result<String, String> {
 }
 
 #[cfg(windows)]
-pub fn run_shell_command(raw_cmd: &str) -> Result<String, String> {
+fn build_windows_shell_command(cmd: &str) -> std::process::Command {
     use std::os::windows::process::CommandExt;
     use std::process::Command;
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+    // Pass `/D /S /C "<cmd>"` via `raw_arg` so Rust never backslash-escapes inner double quotes
+    // (such as `start "" "C:\Program Files"`) and `cmd.exe /S` strips only our outer quote pair.
+    let mut command = Command::new("cmd");
+    command
+        .raw_arg(format!("/S /C \"{cmd}\""))
+        .creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
+#[cfg(windows)]
+pub fn run_shell_command(raw_cmd: &str) -> Result<String, String> {
     let cmd = raw_cmd.trim();
     if cmd.is_empty() {
         return Err("Command is empty.".to_string());
     }
 
-    Command::new("cmd")
-        .args(["/C", cmd])
-        .creation_flags(CREATE_NO_WINDOW)
+    build_windows_shell_command(cmd)
         .spawn()
         .map_err(|e| format!("Failed to run command '{cmd}': {e}"))?;
 
@@ -864,5 +873,34 @@ mod tests {
         std::env::set_var("JS_TEST_DIR", "D:\\NotesTest");
         let expanded = expand_path_vars("%JS_TEST_DIR%\\quick-notes.md");
         assert_eq!(expanded, "D:\\NotesTest\\quick-notes.md");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn quoted_shell_command_preserves_double_quotes_via_raw_arg() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "just shortcut quoted test {}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&temp_dir).expect("create temp dir with spaces");
+        let target_file = temp_dir.join("quoted output.txt");
+
+        // Command with multiple double-quoted segments & spaces (mirrors `start "" "C:\Program Files"`)
+        let raw_cmd = format!(
+            "cmd /d /c echo \"quoted payload\" > \"{}\"",
+            target_file.display()
+        );
+        let status = build_windows_shell_command(&raw_cmd)
+            .status()
+            .expect("execute quoted command");
+        assert!(status.success(), "cmd /D /S /C with raw_arg must succeed");
+
+        let written = fs::read_to_string(&target_file).expect("read output file");
+        assert!(
+            written.contains("\"quoted payload\""),
+            "inner double quotes must be preserved verbatim, got: {written}"
+        );
+
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

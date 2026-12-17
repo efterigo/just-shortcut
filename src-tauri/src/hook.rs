@@ -8,15 +8,21 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::actions;
 use crate::config::{
     compute_slot_index, outer_cancel_radius_for, trigger_parts_from_legacy, InteractionMode,
-    TriggerKey, TriggerModifier, TriggerMouseButton,
+    SlotActionType, TriggerKey, TriggerModifier, TriggerMouseButton,
 };
 use crate::overlay::{self, OverlayView};
 use crate::AppState;
+
+/// Minimum logical drag distance from the initial trigger press coordinates `(press_x, press_y)`
+/// required to select/execute a slot in `HoldAndRelease` mode (`12 * scale_factor` physical px).
+pub const MIN_HOLD_DRAG_LOGICAL: f64 = 12.0;
 
 static TRIGGER_MODIFIER: AtomicU8 = AtomicU8::new(1); // 0=None, 1=Alt, 2=Ctrl, 3=Shift, 4=AltShift
 static TRIGGER_BUTTON: AtomicU8 = AtomicU8::new(0); // 0=Right, 1=Middle, 2=Mouse4, 3=Mouse5
 static INTERACTION_MODE: AtomicU8 = AtomicU8::new(0);
 static OVERLAY_VISIBLE: AtomicBool = AtomicBool::new(false);
+static RADIAL_INPUT_ACTIVE: AtomicBool = AtomicBool::new(false);
+static RADIAL_TOGGLE_ACTIVE: AtomicBool = AtomicBool::new(false);
 static QUICK_NOTE_ACTIVE: AtomicBool = AtomicBool::new(false);
 static QUICK_NOTE_HALF_W_PHYS: AtomicI32 = AtomicI32::new(192);
 static QUICK_NOTE_HALF_H_PHYS: AtomicI32 = AtomicI32::new(118);
@@ -33,6 +39,7 @@ enum HookEvent {
     TriggerDown { x: i32, y: i32, mask_alt: bool },
     TriggerUp { x: i32, y: i32 },
     PointerMove { x: i32, y: i32 },
+    DigitPressed { slot_index: usize },
     OutsideClick,
     EscapePressed,
 }
@@ -103,6 +110,41 @@ pub fn sync_overlay_state(visible: bool, center_x: i32, center_y: i32, outer_rad
 
 pub fn is_overlay_visible() -> bool {
     OVERLAY_VISIBLE.load(Ordering::SeqCst)
+}
+
+pub fn set_radial_input_active(active: bool, is_toggle: bool) {
+    RADIAL_TOGGLE_ACTIVE.store(active && is_toggle, Ordering::SeqCst);
+    RADIAL_INPUT_ACTIVE.store(active, Ordering::SeqCst);
+}
+
+/// Returns `true` when the cursor has moved at least `min_drag_logical` pixels away from
+/// the initial press position `(press_x, press_y)`.
+pub fn has_moved_past_press_deadzone(
+    press_x: i32,
+    press_y: i32,
+    cur_x: i32,
+    cur_y: i32,
+    scale_factor: f64,
+    min_drag_logical: f64,
+) -> bool {
+    let scale = if scale_factor > 0.0 {
+        scale_factor
+    } else {
+        1.0
+    };
+    let dx = (cur_x - press_x) as f64 / scale;
+    let dy = (cur_y - press_y) as f64 / scale;
+    dx.hypot(dy) >= min_drag_logical
+}
+
+/// Maps Win32 virtual key codes for top-row digits `'1'`..=`'8'` (`0x31..=0x38`) and
+/// Numpad digits `VK_NUMPAD1`..=`VK_NUMPAD8` (`0x61..=0x68`) to 0-based slot indices `0..=7`.
+pub fn vk_to_slot_index(vk_code: u32) -> Option<usize> {
+    match vk_code {
+        0x31..=0x38 => Some((vk_code - 0x31) as usize),
+        0x61..=0x68 => Some((vk_code - 0x61) as usize),
+        _ => None,
+    }
 }
 
 pub fn set_quick_note_active(active: bool, half_w_phys: i32, half_h_phys: i32) {
@@ -210,27 +252,42 @@ fn spawn_dispatcher(app: AppHandle, rx: mpsc::Receiver<HookEvent>) {
 
                         let dx = (x - session.center_x) as f64 / session.scale_factor;
                         let dy = (y - session.center_y) as f64 / session.scale_factor;
-                        let active_idx = compute_slot_index(
-                            dx,
-                            dy,
-                            session.slot_count,
-                            session.rotation_offset_deg,
-                            session.outer_radius,
-                            session.inner_deadzone,
-                            session.outer_cancel_enabled,
-                            session.outer_cancel_multiplier,
-                        );
-                        let active_quadrant = active_idx.and_then(|idx| {
-                            let state = app.state::<AppState>();
-                            let cfg = state.config.lock().unwrap();
-                            cfg.slot_id_at(idx).map(str::to_string)
-                        });
-                        let outside_cancel = session.outer_cancel_enabled
-                            && dx.hypot(dy)
-                                > outer_cancel_radius_for(
-                                    session.outer_radius,
-                                    session.outer_cancel_multiplier,
-                                );
+                        let moved_enough = session.mode != InteractionMode::HoldAndRelease
+                            || has_moved_past_press_deadzone(
+                                session.press_x,
+                                session.press_y,
+                                x,
+                                y,
+                                session.scale_factor,
+                                MIN_HOLD_DRAG_LOGICAL,
+                            );
+
+                        let (active_quadrant, outside_cancel) = if !moved_enough {
+                            (None, false)
+                        } else {
+                            let active_idx = compute_slot_index(
+                                dx,
+                                dy,
+                                session.slot_count,
+                                session.rotation_offset_deg,
+                                session.outer_radius,
+                                session.inner_deadzone,
+                                session.outer_cancel_enabled,
+                                session.outer_cancel_multiplier,
+                            );
+                            let quad = active_idx.and_then(|idx| {
+                                let state = app.state::<AppState>();
+                                let cfg = state.config.lock().unwrap();
+                                cfg.slot_id_at(idx).map(str::to_string)
+                            });
+                            let out_cancel = session.outer_cancel_enabled
+                                && dx.hypot(dy)
+                                    > outer_cancel_radius_for(
+                                        session.outer_radius,
+                                        session.outer_cancel_multiplier,
+                                    );
+                            (quad, out_cancel)
+                        };
                         let state_changed = active_quadrant != last_active_quadrant
                             || outside_cancel != last_outside_cancel;
 
@@ -266,6 +323,20 @@ fn spawn_dispatcher(app: AppHandle, rx: mpsc::Receiver<HookEvent>) {
                         if session.mode != InteractionMode::HoldAndRelease
                             || session.view != OverlayView::Radial
                         {
+                            continue;
+                        }
+
+                        if !has_moved_past_press_deadzone(
+                            session.press_x,
+                            session.press_y,
+                            x,
+                            y,
+                            session.scale_factor,
+                            MIN_HOLD_DRAG_LOGICAL,
+                        ) {
+                            close_session(&app);
+                            last_active_quadrant = None;
+                            last_outside_cancel = false;
                             continue;
                         }
 
@@ -306,6 +377,48 @@ fn spawn_dispatcher(app: AppHandle, rx: mpsc::Receiver<HookEvent>) {
 
                         last_active_quadrant = None;
                         last_outside_cancel = false;
+                    }
+                    HookEvent::DigitPressed { slot_index } => {
+                        let is_radial_toggle = {
+                            let state = app.state::<AppState>();
+                            let guard = state.session.lock().unwrap();
+                            guard
+                                .as_ref()
+                                .map(|s| {
+                                    s.view == OverlayView::Radial
+                                        && s.mode == InteractionMode::Toggle
+                                })
+                                .unwrap_or(false)
+                        };
+                        if !is_radial_toggle {
+                            continue;
+                        }
+
+                        let target_slot = {
+                            let state = app.state::<AppState>();
+                            let cfg = state.config.lock().unwrap();
+                            cfg.slots.get(slot_index).cloned()
+                        };
+
+                        if let Some(slot) = target_slot {
+                            if slot.action_type == SlotActionType::Disabled {
+                                continue;
+                            }
+                            if let Some(window) = app.get_webview_window("overlay") {
+                                let _ = window.emit(
+                                    "radial://commit",
+                                    RadialCommitPayload {
+                                        quadrant_id: slot.id.clone(),
+                                    },
+                                );
+                            }
+                            if let Err(err) = actions::execute_quadrant_action(&app, &slot.id) {
+                                eprintln!("[JustShortcut] Action error ({}): {err}", slot.id);
+                                close_session(&app);
+                            }
+                            last_active_quadrant = None;
+                            last_outside_cancel = false;
+                        }
                     }
                     HookEvent::OutsideClick | HookEvent::EscapePressed => {
                         close_session(&app);
@@ -582,17 +695,86 @@ unsafe extern "system" fn keyboard_proc(
         CallNextHookEx, KBDLLHOOKSTRUCT, WM_KEYDOWN, WM_SYSKEYDOWN,
     };
 
-    if n_code >= 0 && OVERLAY_VISIBLE.load(Ordering::Relaxed) {
+    // Only intercept keyboard while the radial menu itself is open (pass through during
+    // Quick Note and click-through feedback pill).
+    let radial_active =
+        RADIAL_INPUT_ACTIVE.load(Ordering::Relaxed) && !QUICK_NOTE_ACTIVE.load(Ordering::Relaxed);
+
+    if n_code >= 0 && radial_active {
         let msg = w_param.0 as u32;
         if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
             let kb = &*(l_param.0 as *const KBDLLHOOKSTRUCT);
             if kb.vkCode == VK_ESCAPE.0 as u32 {
-                TRIGGER_HELD.store(false, Ordering::SeqCst);
+                // Keep TRIGGER_HELD intact so the subsequent mouse button release (e.g. WM_RBUTTONUP)
+                // is still swallowed and does not leak a Windows context menu.
                 send_hook_event(HookEvent::EscapePressed);
                 return LRESULT(1);
+            }
+
+            if RADIAL_TOGGLE_ACTIVE.load(Ordering::Relaxed) {
+                if let Some(slot_index) = vk_to_slot_index(kb.vkCode) {
+                    send_hook_event(HookEvent::DigitPressed { slot_index });
+                    return LRESULT(1);
+                }
             }
         }
     }
 
     CallNextHookEx(None, n_code, w_param, l_param)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn press_deadzone_prevents_stationary_edge_clamp_trigger() {
+        // Cursor pressed near right monitor edge (1910, 540), motionless or tiny tremor (< 12px)
+        assert!(!has_moved_past_press_deadzone(
+            1910,
+            540,
+            1910,
+            540,
+            1.0,
+            MIN_HOLD_DRAG_LOGICAL
+        ));
+        assert!(!has_moved_past_press_deadzone(
+            1910,
+            540,
+            1900,
+            545,
+            1.0,
+            MIN_HOLD_DRAG_LOGICAL
+        ));
+        // On 150% DPI (scale 1.5), 12 * 1.5 = 18 physical px -> 15 physical px is still cancelled
+        assert!(!has_moved_past_press_deadzone(
+            1910,
+            540,
+            1895,
+            540,
+            1.5,
+            MIN_HOLD_DRAG_LOGICAL
+        ));
+        // Deliberate 18 physical px drag at 1.5x DPI = 12 logical px >= 12 -> allowed
+        assert!(has_moved_past_press_deadzone(
+            1910,
+            540,
+            1892,
+            540,
+            1.5,
+            MIN_HOLD_DRAG_LOGICAL
+        ));
+    }
+
+    #[test]
+    fn vk_to_slot_index_maps_top_row_and_numpad_digits_1_to_8() {
+        for i in 0..8u32 {
+            assert_eq!(vk_to_slot_index(0x31 + i), Some(i as usize));
+            assert_eq!(vk_to_slot_index(0x61 + i), Some(i as usize));
+        }
+        assert_eq!(vk_to_slot_index(0x30), None); // '0'
+        assert_eq!(vk_to_slot_index(0x39), None); // '9'
+        assert_eq!(vk_to_slot_index(0x60), None); // Numpad 0
+        assert_eq!(vk_to_slot_index(0x69), None); // Numpad 9
+    }
 }

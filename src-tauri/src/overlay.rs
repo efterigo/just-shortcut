@@ -32,6 +32,8 @@ pub enum OverlayView {
 pub struct OverlaySession {
     pub generation: u64,
     pub view: OverlayView,
+    pub press_x: i32,
+    pub press_y: i32,
     pub center_x: i32,
     pub center_y: i32,
     pub scale_factor: f64,
@@ -128,6 +130,9 @@ fn apply_overlay_ex_style(window: &WebviewWindow, _no_activate: bool, click_thro
 /// Immediately toggles click-through (`WS_EX_TRANSPARENT` + `set_ignore_cursor_events`)
 /// on the main UI thread so clicks and scroll events pass straight through to the window below.
 pub fn set_overlay_click_through(app: &AppHandle, click_through: bool) {
+    if click_through {
+        hook::set_radial_input_active(false, false);
+    }
     let app_main = app.clone();
     let _ = app.run_on_main_thread(move || {
         if let Some(window) = app_main.get_webview_window("overlay") {
@@ -305,6 +310,7 @@ pub fn show_overlay_at(
     let outer_radius_phys = (outside_limit_logical * scale_factor).round() as i32;
     hook::sync_overlay_state(true, center_x, center_y, outer_radius_phys);
     hook::set_quick_note_active(false, 0, 0);
+    hook::set_radial_input_active(true, mode == InteractionMode::Toggle);
 
     let payload = RadialOpenPayload {
         mode,
@@ -376,6 +382,8 @@ pub fn show_overlay_at(
     Ok(OverlaySession {
         generation: next_session_generation(),
         view: OverlayView::Radial,
+        press_x: phys_x,
+        press_y: phys_y,
         center_x,
         center_y,
         scale_factor,
@@ -402,6 +410,7 @@ pub fn activate_overlay_for_quick_note(app: &AppHandle) {
 
     let half_w_phys = (192.0 * scale).round() as i32;
     let half_h_phys = (118.0 * scale).round() as i32;
+    hook::set_radial_input_active(false, false);
     hook::set_quick_note_active(true, half_w_phys, half_h_phys);
 
     let app_main = app.clone();
@@ -449,6 +458,7 @@ pub fn close_session_if_generation(app: &AppHandle, expected_gen: u64) {
 }
 
 pub fn hide_overlay_window(app: &AppHandle) {
+    hook::set_radial_input_active(false, false);
     hook::set_quick_note_active(false, 0, 0);
     hook::sync_overlay_state(false, 0, 0, 0);
 
