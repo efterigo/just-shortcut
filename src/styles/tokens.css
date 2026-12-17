@@ -1,0 +1,29 @@
+:root {
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* Organic Liquid Glass Spring Curves */
+  --ease-spring-open: cubic-bezier(0.22, 1.28, 0.36, 1);
+  --ease-spring-hover: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-glass-fade: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Dual-contrast Liquid Glass tokens */
+  --glass-text-primary: rgba(248, 250, 252, 0.97);
+  --glass-text-secondary: rgba(203, 213, 225, 0.86);
+  --glass-text-muted: rgba(148, 163, 184, 0.78);
+  --glass-rim-bright: rgba(255, 255, 255, 0.82);
+  --glass-rim-soft: rgba(255, 255, 255, 0.22);
+  --glass-outer-stroke: rgba(2, 6, 23, 0.52);
+
+  /* Quadrant semantic accents */
+  --accent-note: #38bdf8;
+  --accent-snippet: #a78bfa;
+  --accent-timer: #fbbf24;
+  --accent-launcher: #34d399;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ease-spring-open: ease-out;
+    --ease-spring-hover: ease-out;
+  }
+}

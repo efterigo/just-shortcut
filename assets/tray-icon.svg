@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Dedicated System Tray variant: solid white rounded square (~22% radius) with bold oversized Js -->
+  <rect x="0" y="0" width="1024" height="1024" rx="225" ry="225" fill="#FFFFFF" />
+  <text
+    x="512"
+    y="704"
+    text-anchor="middle"
+    fill="#000000"
+    font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif"
+    font-size="630"
+    font-weight="800"
+    letter-spacing="-18"
+  >Js</text>
+</svg>
